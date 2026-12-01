@@ -1,4 +1,93 @@
-# Project Roadmap
+# FCS Analyzer
+
+A university practice project: a desktop MVP for semi-automated analysis of flow
+cytometry `.fcs` files using manual gating and automatic clustering.
+
+## Current Status
+
+Day 27 (Export CSV / PNG) is implemented. Automated verification and remaining
+manual checks are documented in the Day 27 section below.
+
+Overall verification remains partial: manual Electron GUI checks and validation
+with representative user FCS files are still outstanding.
+
+Available functionality includes:
+
+- FCS loading, channel selection, event counts and channel statistics;
+- scatter plots, rectangular gating, complete selected population datasets,
+  session-scoped saved populations and selected population histograms;
+- preprocessing with invalid-row removal, optional StandardScaler and preserved
+  original event indices;
+- K-Means, DBSCAN, DBSCAN parameter experiments, HDBSCAN, paired density-based
+  comparison and reversible minimum population size filtering;
+- an independent Python analyzer and CLI, connected to React through
+  Node.js/Electron IPC;
+- automatic cluster/noise visualization and a shared Statistics panel for
+  current/saved manual populations, clusters and noise, including counts,
+  percentages and Min/Max/Mean/Median in original channel units.
+
+Manual population percentages use all file events; automatic percentages use
+events retained after preprocessing. Invalid rows removed during preprocessing
+are reported separately from noise. Manual populations may overlap and their
+counts must not be added. Event overlap comparison is not implemented.
+Saved populations are held in the current file session, not persisted to disk.
+Detected clusters require biological validation.
+
+**Day 28 testing is partially completed:** real-file observations and reproducible
+checks are recorded in [Day 28 verification](#day-28-verification-2026-12-01).
+The recorded manual gating failures have been corrected; interactive Electron
+validation and representative user-file validation remain outstanding.
+Days 29–30 remain planned; no later roadmap functionality has been added.
+The roadmap below is maintained in this README; there is no separate Roadmap.md.
+
+## Architecture and Local Development
+
+```text
+React + TypeScript → Electron IPC → Node.js → Python → JSON → React
+```
+
+Source code is organized in `frontend/src` (UI), `frontend/electron` (desktop
+bridge), `backend` (FCS processing, preprocessing, clustering and analyzer),
+`frontend/tests` and `backend/tests`.
+
+The current Electron launcher expects a Windows Python environment at
+`venv/Scripts/python.exe` in the repository root and loads the Vite development
+server at `http://localhost:5173`. With the project dependencies installed,
+start these commands in two separate PowerShell terminals from the repository root:
+
+```powershell
+cd frontend
+npm run dev
+```
+
+```powershell
+cd frontend
+npm run electron
+```
+
+`npm run electron` builds the frontend/Electron code before opening the window;
+the Vite server must remain running. A production build alone does not provide
+a packaged desktop application.
+
+To run automated checks, use the repository root for Python:
+
+```powershell
+.\venv\Scripts\python.exe -m unittest discover -s backend/tests -v
+```
+
+Then run the frontend checks from `frontend`. Build first because IPC tests
+import compiled Electron modules:
+
+```powershell
+npm run build
+npm test
+npm run lint
+```
+
+Before considering Day 26 fully verified, open representative FCS data in
+Electron, apply/save/clear gates, run all three algorithms, inspect cluster/noise
+views and statistics, change channels/settings, and open another file to check
+session resets. Confirm counts agree across the existing views.
 
 ## Project Goal
 
@@ -52,7 +141,7 @@ Export
 
 The application is intended as a realistic MVP rather than a complete replacement for professional flow cytometry software such as FlowJo or FCS Express.
 
-The project follows a semi-automated approach: the user can manually define a population using gating, while automatic clustering will later provide an additional method for population and noise detection.
+The project follows a semi-automated approach: the user can manually define a population using gating and use automatic clustering as an additional method for population and noise detection.
 
 The application should not claim that every mathematically detected cluster necessarily represents a biologically correct population.
 
@@ -845,9 +934,12 @@ The roadmap has been adapted from the original project plan to reflect the actua
 
 The main change is that manual gating and selected-population analysis were implemented before automatic clustering. These features are now considered an intentional part of the project's semi-automated workflow rather than temporary deviations from the roadmap.
 
-The current implementation has completed **Day 10**.
+The current implementation includes **Day 27 — Export CSV / PNG**. Automated
+checks are recorded as passed; manual Electron GUI and representative FCS
+validation remain outstanding, so overall verification is partial.
 
-The next development stage is **Day 11 — Selected Population as a Separate Dataset**.
+Day 28 real-file testing has been run; see the verification section below for
+observations and remaining checks. Day 29 has not been implemented.
 
 The roadmap preserves the original long-term goal of implementing K-Means, DBSCAN, HDBSCAN, noise detection, small-cluster filtering, statistics, export, and final testing, while reorganizing their position to match the current architecture of the application.
 
@@ -1398,3 +1490,192 @@ apply and save a gate, run each automatic algorithm, and inspect both result typ
 Clear/reapply the gate, change manual axes and automatic settings, then open another
 file. Confirm saved populations and automatic results remain independent and reset
 with the file session. Overall verification is partial until these checks pass.
+
+## Day 26 — Statistics Panel
+
+**Implementation (Day 26)**
+
+The Statistics panel inside Unified file analysis extends the Day 25 population
+workflow. It uses the loaded file event count and existing complete population
+descriptors, without additional FCS reads, Python calls or statistics algorithms.
+The summary table shows current/saved manual populations, every detected cluster
+and noise with counts, percentages and explicit denominators. Automatic cluster
+count, retained events and events removed during preprocessing are shown separately.
+Manual percentages use all file events; automatic percentages use retained events.
+Overlapping manual populations must not be summed.
+
+Expand a population to inspect existing Min/Max/Mean/Median in original channel
+units. Empty populations have zero counts/percentages and unavailable statistics;
+missing analysis is distinguished from a computed zero-cluster or zero-noise result.
+Existing gates, saved datasets, automatic scatter views and reset behavior remain.
+No Day 27 export functionality is included.
+
+Verification: all 30 Python tests, all 28 Node/React tests, lint without warnings
+and frontend/Electron production build passed. Regression coverage includes
+shared original-unit statistics and independent memberships; panel rendering
+checks totals, percentage denominators, gapped cluster identifiers, zero noise,
+all-noise results, empty selection, absent analysis and cross-file errors.
+Sandbox process/temp-file restrictions required affected checks outside it.
+
+Manual verification remains outstanding: start Electron, load a representative
+FCS, apply/save/clear gates and run each algorithm. Check panel counts against
+existing views, expand channel statistics, change settings and open another file
+to verify resets. Overall Day 26 verification is partial until these checks pass.
+
+
+## Day 27 — Export CSV / PNG
+
+Implemented using existing complete workflow populations and validated analyzer
+assignments, with no additional FCS loading or clustering.
+
+Use **Export statistics CSV** in the Statistics panel for current/saved manual
+populations, detected clusters and noise. Per-channel rows include population
+identity, source, method, count, unrounded percentage, explicit denominator,
+Min/Max/Mean/Median in original units and manual gate boundaries. Missing
+statistics are blank. **Export clustering CSV** saves every retained event's
+original zero-based index, filtered cluster label, noise designation, algorithm
+and analyzed channel values in original units. Noise retains label -1 and cluster
+identifiers are preserved. Invalid preprocessing rows have no assignment and are
+excluded. Manual events lack original indices and are exported as statistics.
+
+Use **Export scatter PNG** beside manual, standalone clustering/comparison and
+unified automatic scatter plots. PNG saves the displayed axes, gate, points and
+colors at double resolution on white, retaining gray noise. It contains the
+displayed sample; CSV contains complete data. Select View all events in the
+unified viewer to export a combined plot. Downloads use the existing Electron
+browser mechanism with names statistics.csv, clustering.csv and scatter.png.
+CSV uses UTF-8 BOM, CRLF, quoted fields and spreadsheet formula neutralization
+for text. Exports do not mutate datasets and are buffered in memory.
+
+Verification: all 30 Python tests, production build, all 32 Node/React tests and lint without warnings
+passed. Tests cover CSV escaping, complete event mappings beyond plot sampling,
+noise, original units, missing statistics and PNG canvas/resource handling using
+browser API mocks. Existing Python regression checks passed. Sandbox
+restrictions required process/temp-file checks outside the sandbox.
+
+Manual Electron downloads, actual PNG rasterization and representative user FCS
+validation remain outstanding; overall Day 27 verification is partial. Check
+CSV rows/counts/indices and noise externally; inspect PNGs for manual gates,
+each algorithm, combined/separate noise views and comparison plots. Change axes,
+clear results and reopen a file to check resets and disabled export controls.
+
+## Day 28 verification (2026-12-01)
+
+Status: **partially completed**. Existing analysis functions were reused, with
+a targeted manual channel-selection correction; no UI, analysis algorithms or
+future roadmap features were added. The existing suites
+already cover generated FCS, CLI/Node/IPC, population rendering and exports.
+Day 28 adds real instrument-file coverage and records failures rather than
+claiming a fully working application.
+
+Run the reproducible inspection from the repository root:
+
+```powershell
+.\venv\Scripts\python.exe -m backend.validate_multiple_fcs
+# Or specify your own files (paths may contain spaces):
+.\venv\Scripts\python.exe -m backend.validate_multiple_fcs "C:\data\sample.fcs"
+```
+
+The default fixtures come from the installed fcsparser 0.2.8 test data, under
+`venv/Lib/site-packages/fcsparser/tests/data/FlowCytometers`. No FCS files are
+copied into this repository. A different installation may omit these fixtures;
+provide explicit paths in that case. These are instrument fixtures, not a
+representative user cohort or biologically validated reference populations.
+The command emits JSON observations to stdout, progress/diagnostics to stderr,
+and exits 1 if any file/check fails. Do not use Python's `-O` option: checks use
+assertions. [day28-observations.json](day28-observations.json) contains the actual
+observations before the correction, parameter values, channel names, input
+SHA-256 hashes and timings. The table below describes that initial run.
+
+| Fixture | Events | Channel pairs | Outcome |
+| --- | ---: | --- | --- |
+| cyflow_cube_8 | 725 | FSC/SSC; TIME/DOUBLET | All 12 automatic checks passed; both manual gates failed |
+| FACSCaliburHTS Sample_Well_A02 | 37,395 | FSC-H/SSC-H; FL2-W/Time | All 12 automatic checks passed; first gate passed (14,274 events), second failed |
+| FACS_Diva | 83,411 | Time/FSC-A; Alexa700-A/APC-Cy7-A | All 12 automatic checks passed; first gate passed (20,907 events), second failed |
+| Guava Muse | Not loaded | Not available | Loader rejected multiple data sets |
+
+Each pair uses K-Means k=2/3, DBSCAN eps=0.05/0.15 with min_samples=10/20,
+and HDBSCAN min_cluster_size=20/50 with min_samples=5/10. Standardization is
+enabled and minimum population size is 1. Complete assignments are checked
+against finite raw-event indices; cluster/noise counts and original-unit
+Min/Max/Mean/Median are independently checked against raw event membership.
+All 36 automatic runs passed these checks and strict JSON serialization.
+Successful manual gates use inclusive per-axis quartile bounds; complete
+selected records/counts/percentages are checked against raw data. Successful
+scatter checks returned 10,000 points for each large file. Scatter verification
+is skipped within a pair if the preceding gate fails.
+
+Unexpected results from the initial run (manual gating issues are corrected
+as described below):
+
+- Manual gating fails with `Cannot index with multidimensional key` for both
+  cyflow pairs and Calibur FL2-W/Time. Existing pandas MultiIndex channel
+  selection can return DataFrames instead of one-dimensional Series.
+- Diva Alexa700-A/APC-Cy7-A gating attempted an 83,411 by 83,411 allocation
+  (51.8 GiB), raising MemoryError. This failure motivated the channel-selection
+  correction and regression coverage described below.
+- Guava Muse is rejected with `MultipleDataSetsError`; the current loader does
+  not select among multiple FCS data sets.
+- Clustering is highly parameter/channel sensitive: Calibur FSC-H/SSC-H DBSCAN
+  changed from 33 clusters/2,364 noise events to 2/832. Diva Time/FSC-A HDBSCAN
+  changed from 980 clusters/37,445 noise events to 3/673. Technical time/doublet
+  channels also form mathematical groups; these are not biological conclusions.
+- The slowest recorded complete analysis/check took 77.319 seconds (Diva
+  fluorescence DBSCAN). Timings include validation and concurrent checks;
+  they are observations, not controlled performance benchmarks.
+
+Environment: Python 3.12; FlowKit 1.3.2, FlowIO 1.4.0, fcsparser 0.2.8,
+pandas 2.3.3, NumPy 2.5.3, scikit-learn 1.9.0, hdbscan 0.8.44.
+Regression verification: all 30 Python tests and all 32 Node/React tests passed;
+lint and frontend/Electron production build passed. Sandbox blocked temporary
+FCS access and Vite process spawning; affected checks passed outside it.
+The real-file inspection intentionally exits 1 for the recorded failures.
+
+Remaining verification: in Electron, load multiple representative user files,
+apply/save/clear gates, change axes and automatic settings, inspect every
+algorithm and Statistics, verify session reset after reopening a file, and
+check CSV downloads and actual PNG rendering. No interactive Electron window
+was tested in this run. AGENTS.md's last verified Current State is therefore
+retained until the remaining validation is performed.
+
+### Day 28 continuation: manual channel selection
+
+`read_scatter_data` and `apply_rectangular_gate` now resolve each PnN channel
+through FlowKit's `get_channel_events(source="raw")`. Both axes are one-dimensional
+NumPy arrays with one value per event, independent of optional PnS marker names.
+The inclusive rectangular mask is applied by row position to the complete
+event table; returned all-channel records, percentages and JSON fields remain
+unchanged. Scatter continues to use FlowKit's existing 10,000-event subsample.
+
+`backend/tests/test_manual_channels.py` covers absent, mixed and repeated PnS
+labels, reversed axes, inclusive boundaries, an empty gate, identical axes,
+unknown channels and 12,001 complete events beyond the scatter sample. It checks
+the actual sampled coordinates against FlowKit and the complete selected records.
+No additional FCS load or clustering step was added to existing workflows.
+
+Reverification results are preserved separately in
+[day28-observations-after-fix.json](day28-observations-after-fix.json); the initial
+report is retained as evidence of the original failures. All six manual
+gate/scatter checks and all 36 automatic analysis checks passed on the three
+supported fixtures:
+
+| Fixture | First pair gate count | Second pair gate count | Scatter per pair |
+| --- | ---: | ---: | ---: |
+| cyflow_cube_8 | 288 | 385 | 725 |
+| FACSCaliburHTS | 14,274 | 18,107 | 10,000 |
+| FACS_Diva | 20,907 | 31,708 | 10,000 |
+
+The previously failing Diva fluorescence gate now returns all 31,708 matching
+records without a quadratic mask allocation. The actual legacy
+`backend/main.py apply_gate --stdin` command also passed a Cyflow membership
+check (288 of 725 events), confirming JSON transport through the Python entry
+point used by manual gating. Full verification passed: 32 Python tests,
+32 Node/React tests, lint and frontend/Electron production build. The final
+regression-test variant was also rerun separately (2 tests passed).
+
+The default inspection still exits 1 solely because Guava Muse contains
+multiple data sets, an unsupported input shape explicitly recorded in the
+report. This is separate from the passing regression suites. Selecting a data
+set within such files is outside this correction. Day 28 remains partially
+verified until interactive Electron and representative user-file checks above
+are performed; no GUI/download/PNG verification is claimed by these tests.

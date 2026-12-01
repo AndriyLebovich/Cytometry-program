@@ -40,7 +40,7 @@ Do not assume that an item from `Roadmap.md` is already implemented just because
 
 ## Current State
 
-**Day 25 is implemented and verified by automated tests, lint and frontend build. Overall verification is partial: manual Electron GUI verification and representative user FCS validation remain outstanding.**
+**Day 27 is implemented and verified by automated tests, lint and frontend build. Overall verification is partial: manual Electron GUI/download/PNG verification and representative user FCS validation remain outstanding.**
 
 Current functionality includes:
 
@@ -135,7 +135,33 @@ required affected checks outside the sandbox. Manual Electron GUI and
 representative user FCS validation remain outstanding; overall verification
 is partial.
 
-**Next roadmap step: Day 26 - Statistics Panel (only when requested).**
+- Day 26 extends the existing shared workflow into a Statistics panel: loaded
+  file total, automatic cluster count, retained/removed counts, and one table of
+  manual populations, clusters and noise with explicit percentage denominators.
+  Existing complete-population Min/Max/Mean/Median are reused; empty statistics
+  and missing analysis have explicit states. No new analysis calls or exports.
+
+Day 26 automated checks: all 30 Python tests, all 28 Node/React tests, lint
+without warnings and frontend/Electron production build passed. Sandbox
+process/temp-file restrictions required affected checks outside the sandbox.
+Manual Electron GUI and representative user FCS validation remain outstanding;
+overall verification is partial.
+
+- Day 27 exports current/saved manual and automatic population statistics as CSV,
+  and complete unified clustering assignments with original event indices,
+  original-unit channel values and preserved cluster/noise labels. Existing
+  datasets and statistics are reused without new analysis calls. Manual,
+  standalone/comparison and unified scatter views export displayed SVG samples
+  as double-resolution PNG with preserved colors and gates.
+
+Day 27 automated checks: all 30 Python tests, all 32 Node/React tests, lint
+without warnings and frontend/Electron production build passed. New export tests
+cover CSV escaping, complete mappings beyond sampling, noise, original units,
+missing statistics and mocked PNG canvas/resource handling. Sandbox restrictions
+required affected checks outside it. Actual Electron downloads/PNG rendering and
+representative user FCS validation remain outstanding; verification is partial.
+
+**Next roadmap step: Day 28 - Testing on Multiple FCS Files (only when requested).**
 
 The roadmap is currently in README.md; Roadmap.md is absent.
 

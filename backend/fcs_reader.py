@@ -51,13 +51,10 @@ def read_fcs(file_path, selected_channel=None):
 def read_scatter_data(file_path, x_channel, y_channel):
     sample = flowkit.Sample(file_path)
 
-    dataframe = sample.as_dataframe(
-        source="raw",
-        subsample=True,
-    )
-
-    x_values = dataframe[x_channel]
-    y_values = dataframe[y_channel]
+    # Resolve PnN labels through FlowKit: pandas partial MultiIndex selection
+    # can return a DataFrame rather than a single channel.
+    x_values = sample.get_channel_events(x_channel, source="raw", subsample=True)
+    y_values = sample.get_channel_events(y_channel, source="raw", subsample=True)
 
     points = []
 
@@ -87,8 +84,10 @@ def apply_rectangular_gate(
 
     dataframe = sample.as_dataframe(source="raw")
 
-    x_values = dataframe[x_channel]
-    y_values = dataframe[y_channel]
+    # One value per event prevents pandas Series/DataFrame alignment from
+    # expanding the gate mask into an event_count by event_count matrix.
+    x_values = sample.get_channel_events(x_channel, source="raw")
+    y_values = sample.get_channel_events(y_channel, source="raw")
 
     mask = (
         (x_values >= x_min)
@@ -114,8 +113,8 @@ def apply_rectangular_gate(
             "y": float(y),
         }
         for x, y in zip(
-            selected_dataframe[x_channel],
-            selected_dataframe[y_channel],
+            x_values[mask],
+            y_values[mask],
         )
     ]
 
